@@ -1665,8 +1665,14 @@ app.get('/api/jobs/:id/audio', (req, res) => {
 // Servir os arquivos estáticos compilados em produção
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(path.join(__dirname, 'dist')));
-  app.get('/(.*)', (req, res) => {
-    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  
+  // Middleware de fallback para SPA (compatível com Express 5/path-to-regexp v8+)
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+    } else {
+      next();
+    }
   });
 }
 
