@@ -1,1 +1,99 @@
-{}
+{
+  "job-1781406295034": {
+    "id": "job-1781406295034",
+    "title": "Teste E2E Audio",
+    "date": "14 de junho de 2026",
+    "duration": "00:03",
+    "durationSeconds": 3,
+    "fileSize": "93.8 KB",
+    "filePath": "uploads\\upload-1781406294802.wav",
+    "convertedPath": "uploads\\job-1781406295034_compressed.mp3",
+    "type": "upload",
+    "status": "completed",
+    "currentChunkIndex": 1,
+    "totalChunks": 1,
+    "chunks": [
+      {
+        "index": 0,
+        "status": "completed",
+        "progress": 100,
+        "text": " .",
+        "transcript": [
+          {
+            "speaker": "Participante A",
+            "text": ".",
+            "timestamp": "00:00"
+          }
+        ]
+      }
+    ],
+    "error": null,
+    "errorStage": "consolidating",
+    "errorDetails": null,
+    "logs": [
+      "[00:05:04] Transcrevendo parte 1 de 1 com Groq Whisper...",
+      "[00:05:07] Parte 1 de 1 concluída.",
+      "[00:05:07] Iniciando geração de 1 resumos parciais...",
+      "[00:05:07] Gerando resumo parcial 1 de 1...",
+      "[00:05:09] Consolidando Ata Executiva final...",
+      "[00:05:12] Processamento concluído com sucesso!"
+    ],
+    "rateLimitAttempts": 0,
+    "totalSummaries": 1,
+    "miniSummaries": [
+      "Não há informações suficientes no trecho fornecido para criar um resumo. Por favor, forneça o texto da reunião para que eu possa criar um resumo com os pontos-chave."
+    ],
+    "currentSummaryIndex": 1,
+    "result": {
+      "id": "meet-1781406312944",
+      "title": "Teste E2E Audio",
+      "date": "14 de junho de 2026",
+      "duration": "00:03",
+      "type": "upload",
+      "status": "completed",
+      "fileSize": "93.8 KB",
+      "audioUrl": "/api/jobs/job-1781406295034/audio",
+      "summary": "Infelizmente, não foi possível criar um resumo executivo detalhado da reunião devido à falta de informações. A ausência de detalhes sobre a reunião impede a elaboração de um resumo preciso. Seria necessário o texto completo da reunião para uma análise mais aprofundada.",
+      "keyPoints": [
+        "Não foi possível identificar os principais tópicos discutidos.",
+        "A falta de informações impede a listagem de pontos-chave.",
+        "É necessário o texto completo da reunião para uma análise detalhada."
+      ],
+      "actionItems": [
+        "Reunião de follow-up para discussão de detalhes.",
+        "Solicitação de informações adicionais para análise."
+      ],
+      "cliente": "Interno",
+      "participantes": [
+        "Não identificados"
+      ],
+      "objetivo": "Não especificado",
+      "decisoes": [
+        "Nenhuma decisão pôde ser identificada."
+      ],
+      "pendencias": [
+        "Reunião de follow-up para discussão de detalhes.",
+        "Solicitação de informações adicionais para análise."
+      ],
+      "responsaveis": [
+        "Não identificados"
+      ],
+      "prazos": [
+        "Não especificados"
+      ],
+      "riscos": [
+        "Falta de informações pode causar atrasos ou erros."
+      ],
+      "conclusao": "Devido à falta de informações, não foi possível concluir a reunião com um resumo executivo detalhado. É necessário o texto completo da reunião para uma análise mais aprofundada.",
+      "transcript": [
+        {
+          "speaker": "Participante A",
+          "text": ".",
+          "timestamp": "00:00"
+        }
+      ]
+    },
+    "rateLimitResumeTime": null,
+    "nextAttemptTime": null
+  }
+}
