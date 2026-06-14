@@ -12,6 +12,7 @@ import type { BrandConfig, Meeting, MeetingDetail, TranscriptionJob } from './ty
 import { mockMeetings, mockMeetingDetails } from './utils/mockData';
 import { saveJob, getJob, getAllJobs, deleteJob } from './utils/indexedDB';
 import { adjustChunkTranscriptTimestamps } from './utils/audioProcessor';
+import { getApiUrl } from './utils/briefingService';
 
 // Chaves para LocalStorage
 const BRAND_STORAGE_KEY = 'vorin_brand_config';
@@ -214,7 +215,7 @@ function App() {
 
       for (const job of jobsToPoll) {
         try {
-          const response = await fetch(`/api/jobs/${job.id}`);
+          const response = await fetch(getApiUrl(`/api/jobs/${job.id}`));
           if (response.ok) {
             const serverJob = await response.json();
             
@@ -300,7 +301,7 @@ function App() {
         }
       });
 
-      const audioUrl = `/api/jobs/${job.id}/audio`;
+      const audioUrl = getApiUrl(`/api/jobs/${job.id}/audio`);
 
       const finalMeeting: MeetingDetail = {
         id: `meet-${Date.now()}`,
@@ -349,7 +350,7 @@ function App() {
         errorDetails: undefined 
       });
 
-      const response = await fetch(`/api/jobs/${jobId}/retry`, { method: 'POST' });
+      const response = await fetch(getApiUrl(`/api/jobs/${jobId}/retry`), { method: 'POST' });
       if (!response.ok) {
         const errData = await response.json();
         throw new Error(errData.error || 'Falha ao retomar no servidor.');
@@ -386,7 +387,7 @@ function App() {
     }
     if (!jobId.startsWith('temp-')) {
       try {
-        await fetch(`/api/jobs/${jobId}`, { method: 'DELETE' });
+        await fetch(getApiUrl(`/api/jobs/${jobId}`), { method: 'DELETE' });
       } catch (e) {
         console.error(`Erro ao deletar job ${jobId} do servidor:`, e);
       }
@@ -426,6 +427,28 @@ function App() {
 
     setCurrentTab('dashboard');
     setSelectedMeetingId(null);
+
+    // Realizar healthcheck obrigatório antes do upload
+    try {
+      const healthRes = await fetch(getApiUrl('/api/health'));
+      if (!healthRes.ok) {
+        throw new Error(`Servidor respondeu com status HTTP ${healthRes.status}`);
+      }
+      const healthData = await healthRes.json();
+      if (healthData.status !== 'ok' || !healthData.transcription) {
+        throw new Error('Serviço de transcrição indisponível no backend.');
+      }
+    } catch (healthErr: any) {
+      console.error('[Healthcheck Fail]', healthErr);
+      const payloadSummary = `File: ${file.name} (${formatBytes(file.size)}), Title: "${title}", Type: "${type}"`;
+      updateJobInStateAndDB(tempJobId, {
+        status: 'failed',
+        errorStage: 'uploading',
+        error: 'Backend Offline ou Inacessível.',
+        errorDetails: `Falha no Healthcheck pré-upload.\nEndpoint: GET ${getApiUrl('/api/health')}\nPayload: ${payloadSummary}\nErro: ${healthErr.message || String(healthErr)}`
+      });
+      return; // Interrompe o processo e impede o envio do XHR
+    }
 
     const xhr = new XMLHttpRequest();
     activeXHRs.current[tempJobId] = xhr;
@@ -472,49 +495,53 @@ function App() {
           await saveJob(serverJobData);
         } catch (e: any) {
           console.error('[Upload] Resposta de upload inválida:', e);
+          const payloadSummary = `File: ${file.name} (${formatBytes(file.size)}), Title: "${title}", Type: "${type}"`;
           updateJobInStateAndDB(tempJobId, {
             status: 'failed',
             errorStage: 'uploading',
             error: e.message || 'Erro ao iniciar job no backend.',
-            errorDetails: xhr.responseText
+            errorDetails: `Endpoint: POST ${getApiUrl('/api/jobs/upload')}\nStatus: ${xhr.status} ${xhr.statusText}\nPayload: ${payloadSummary}\nResponse: ${xhr.responseText || '(Sem corpo de resposta)'}\nStack: ${e.stack || String(e)}`
           });
         }
       } else {
-        let errDesc = 'Erro de envio do áudio ao backend.';
+        let errDesc = `Erro de envio do áudio ao backend. Status HTTP: ${xhr.status}`;
         try {
           const err = JSON.parse(xhr.responseText);
           errDesc = err.error || errDesc;
         } catch (e) {}
+        const payloadSummary = `File: ${file.name} (${formatBytes(file.size)}), Title: "${title}", Type: "${type}"`;
         updateJobInStateAndDB(tempJobId, {
           status: 'failed',
           errorStage: 'uploading',
           error: errDesc,
-          errorDetails: `HTTP ${xhr.status}: ${xhr.responseText}`
+          errorDetails: `Endpoint: POST ${getApiUrl('/api/jobs/upload')}\nStatus: ${xhr.status} ${xhr.statusText}\nPayload: ${payloadSummary}\nResponse: ${xhr.responseText || '(Sem corpo de resposta)'}`
         });
       }
     };
 
     xhr.onerror = () => {
       delete activeXHRs.current[tempJobId];
+      const payloadSummary = `File: ${file.name} (${formatBytes(file.size)}), Title: "${title}", Type: "${type}"`;
       updateJobInStateAndDB(tempJobId, {
         status: 'failed',
         errorStage: 'uploading',
         error: 'Erro de conexão ou rede.',
-        errorDetails: 'Não foi possível conectar ao servidor backend.'
+        errorDetails: `Não foi possível conectar ao servidor backend.\nEndpoint: POST ${getApiUrl('/api/jobs/upload')}\nPayload: ${payloadSummary}`
       });
     };
 
     xhr.onabort = () => {
       delete activeXHRs.current[tempJobId];
+      const payloadSummary = `File: ${file.name} (${formatBytes(file.size)}), Title: "${title}", Type: "${type}"`;
       updateJobInStateAndDB(tempJobId, {
         status: 'failed',
         errorStage: 'uploading',
         error: 'Operação cancelada.',
-        errorDetails: 'O upload do arquivo foi abortado pelo usuário.'
+        errorDetails: `O upload do arquivo foi abortado pelo usuário.\nEndpoint: POST ${getApiUrl('/api/jobs/upload')}\nPayload: ${payloadSummary}`
       });
     };
 
-    xhr.open('POST', '/api/jobs/upload');
+    xhr.open('POST', getApiUrl('/api/jobs/upload'));
     const fd = new FormData();
     fd.append('file', file);
     fd.append('title', title || file.name.replace(/\.[^/.]+$/, ""));
@@ -532,7 +559,7 @@ function App() {
         // 2. Obter todos os jobs do backend
         let serverJobs: Record<string, any> = {};
         try {
-          const response = await fetch('/api/jobs');
+          const response = await fetch(getApiUrl('/api/jobs'));
           if (response.ok) {
             serverJobs = await response.json();
           }

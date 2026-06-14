@@ -90,9 +90,32 @@ export interface UploadedDocResponse {
   uploadId: string;
 }
 
+export function getApiUrl(path: string): string {
+  // 1. Variável de ambiente configurada explicitamente (Vite ou Next.js)
+  const envUrl = import.meta.env.VITE_API_URL || (import.meta.env as any).NEXT_PUBLIC_API_URL;
+  if (envUrl) {
+    return `${envUrl.replace(/\/$/, '')}${path}`;
+  }
+  
+  const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (isLocalhost) {
+    return path;
+  }
+  
+  // 2. Se estiver rodando no Vercel (onde o backend Express não roda diretamente no mesmo domínio)
+  const isVercel = window.location.hostname.endsWith('.vercel.app');
+  if (isVercel) {
+    // Fallback para o backend local rodando na máquina do desenvolvedor
+    return `http://localhost:3001${path}`;
+  }
+  
+  // 3. Caso contrário (Unified hosting como Railway/Render onde front e back compartilham o mesmo domínio)
+  return path;
+}
+
 // Obter todos os briefings da biblioteca
 export async function getBriefings(): Promise<Briefing[]> {
-  const response = await fetch('/api/briefings');
+  const response = await fetch(getApiUrl('/api/briefings'));
   if (!response.ok) {
     throw new Error('Falha ao carregar biblioteca de briefings.');
   }
@@ -101,7 +124,7 @@ export async function getBriefings(): Promise<Briefing[]> {
 
 // Obter um briefing específico
 export async function getBriefingById(id: string): Promise<Briefing> {
-  const response = await fetch(`/api/briefings/${id}`);
+  const response = await fetch(getApiUrl(`/api/briefings/${id}`));
   if (!response.ok) {
     throw new Error('Falha ao carregar briefing.');
   }
@@ -113,7 +136,7 @@ export async function uploadDocument(file: File): Promise<UploadedDocResponse> {
   const formData = new FormData();
   formData.append('file', file);
 
-  const response = await fetch('/api/briefings/upload', {
+  const response = await fetch(getApiUrl('/api/briefings/upload'), {
     method: 'POST',
     body: formData,
   });
@@ -143,7 +166,7 @@ export async function startBriefingJob(params: {
   client: string;
   originalFilename?: string;
 }): Promise<{ jobId: string }> {
-  const response = await fetch('/api/briefings/jobs', {
+  const response = await fetch(getApiUrl('/api/briefings/jobs'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -163,7 +186,7 @@ export async function startBriefingJob(params: {
 
 // Obter todas as tarefas
 export async function getBriefingJobs(): Promise<BriefingJob[]> {
-  const response = await fetch('/api/briefings/jobs');
+  const response = await fetch(getApiUrl('/api/briefings/jobs'));
   if (!response.ok) {
     throw new Error('Falha ao carregar lista de tarefas.');
   }
@@ -172,7 +195,7 @@ export async function getBriefingJobs(): Promise<BriefingJob[]> {
 
 // Obter detalhes de uma tarefa
 export async function getBriefingJobById(id: string): Promise<BriefingJob> {
-  const response = await fetch(`/api/briefings/jobs/${id}`);
+  const response = await fetch(getApiUrl(`/api/briefings/jobs/${id}`));
   if (!response.ok) {
     throw new Error('Falha ao carregar status da tarefa.');
   }
@@ -181,7 +204,7 @@ export async function getBriefingJobById(id: string): Promise<BriefingJob> {
 
 // Excluir log de uma tarefa
 export async function deleteBriefingJob(id: string): Promise<void> {
-  const response = await fetch(`/api/briefings/jobs/${id}`, {
+  const response = await fetch(getApiUrl(`/api/briefings/jobs/${id}`), {
     method: 'DELETE',
   });
   if (!response.ok) {
@@ -191,7 +214,7 @@ export async function deleteBriefingJob(id: string): Promise<void> {
 
 // Limpar tarefas finalizadas/com falha
 export async function clearBriefingJobs(): Promise<void> {
-  const response = await fetch('/api/briefings/jobs/clear', {
+  const response = await fetch(getApiUrl('/api/briefings/jobs/clear'), {
     method: 'POST',
   });
   if (!response.ok) {
@@ -204,7 +227,7 @@ export async function updateBriefing(
   id: string,
   updates: { name?: string; client?: string; content?: string }
 ): Promise<Briefing> {
-  const response = await fetch(`/api/briefings/${id}`, {
+  const response = await fetch(getApiUrl(`/api/briefings/${id}`), {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -222,7 +245,7 @@ export async function updateBriefing(
 
 // Duplicar briefing existente
 export async function duplicateBriefing(id: string): Promise<Briefing> {
-  const response = await fetch(`/api/briefings/${id}/duplicate`, {
+  const response = await fetch(getApiUrl(`/api/briefings/${id}/duplicate`), {
     method: 'POST',
   });
 
@@ -236,7 +259,7 @@ export async function duplicateBriefing(id: string): Promise<Briefing> {
 
 // Excluir um briefing
 export async function deleteBriefing(id: string): Promise<void> {
-  const response = await fetch(`/api/briefings/${id}`, {
+  const response = await fetch(getApiUrl(`/api/briefings/${id}`), {
     method: 'DELETE',
   });
 
@@ -248,7 +271,7 @@ export async function deleteBriefing(id: string): Promise<void> {
 
 // Obter modelos de briefing configurados no backend
 export async function getBriefingModels(): Promise<any[]> {
-  const response = await fetch('/api/briefings/models');
+  const response = await fetch(getApiUrl('/api/briefings/models'));
   if (!response.ok) {
     throw new Error('Falha ao obter os modelos de briefing.');
   }

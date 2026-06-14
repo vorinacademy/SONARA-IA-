@@ -22,6 +22,11 @@ app.use(cors());
 app.use(express.json());
 app.use(briefingsRouter);
 
+// Endpoint de Healthcheck
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', transcription: true });
+});
+
 // Garantir que as pastas locais existem
 if (!fs.existsSync('./uploads')) {
   fs.mkdirSync('./uploads');
@@ -920,9 +925,12 @@ function performGarbageCollection() {
         const fullPath = path.resolve(path.join(uploadsDir, file));
         if (!activeFilePaths.has(fullPath)) {
           try {
-            fs.unlinkSync(fullPath);
-            deletedFilesCount++;
-            console.log(`[Garbage Collector] Arquivo físico órfão deletado: ${file}`);
+            const stats = fs.statSync(fullPath);
+            if (stats.isFile()) {
+              fs.unlinkSync(fullPath);
+              deletedFilesCount++;
+              console.log(`[Garbage Collector] Arquivo físico órfão deletado: ${file}`);
+            }
           } catch (e) {
             console.warn(`[Garbage Collector] Não foi possível deletar o arquivo ${file}:`, e.message);
           }
