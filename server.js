@@ -18,7 +18,34 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = process.env.PORT || 3001;
 
-app.use(cors());
+// Whitelist de CORS configurada de forma estrita
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  'http://localhost:5173',
+  'http://localhost:3000'
+];
+
+app.use(cors({
+  origin: function (origin, callback) {
+    // Permitir requisições sem origem (ex: curl, mobile apps, postman)
+    if (!origin) return callback(null, true);
+    
+    // Remover possíveis barras no final para garantir correspondência exata
+    const cleanOrigin = origin.replace(/\/$/, '');
+    const isAllowed = allowedOrigins.some(allowed => {
+      if (!allowed) return false;
+      return allowed.replace(/\/$/, '') === cleanOrigin;
+    });
+
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      console.warn(`[CORS] Origem bloqueada por política: ${origin}`);
+      callback(new Error('Bloqueado por política CORS'));
+    }
+  },
+  credentials: true
+}));
 app.use(express.json());
 app.use(briefingsRouter);
 

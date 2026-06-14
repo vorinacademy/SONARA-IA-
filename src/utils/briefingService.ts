@@ -91,26 +91,21 @@ export interface UploadedDocResponse {
 }
 
 export function getApiUrl(path: string): string {
-  // 1. Variável de ambiente configurada explicitamente (Vite ou Next.js)
+  const isProd = import.meta.env.PROD;
   const envUrl = import.meta.env.VITE_API_URL || (import.meta.env as any).NEXT_PUBLIC_API_URL;
-  if (envUrl) {
+  
+  if (isProd) {
+    if (!envUrl) {
+      // Em produção, se VITE_API_URL estiver ausente, retorna um caminho local inválido
+      // para evitar redirecionamento silencioso para localhost:3001.
+      return `/CONFIG_ERROR_MISSING_VITE_API_URL${path}`;
+    }
     return `${envUrl.replace(/\/$/, '')}${path}`;
   }
   
-  const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  if (isLocalhost) {
-    return path;
-  }
-  
-  // 2. Se estiver rodando no Vercel (onde o backend Express não roda diretamente no mesmo domínio)
-  const isVercel = window.location.hostname.endsWith('.vercel.app');
-  if (isVercel) {
-    // Fallback para o backend local rodando na máquina do desenvolvedor
-    return `http://localhost:3001${path}`;
-  }
-  
-  // 3. Caso contrário (Unified hosting como Railway/Render onde front e back compartilham o mesmo domínio)
-  return path;
+  // Ambiente de desenvolvimento local: usar a variável de ambiente se presente, ou localhost:3001 como padrão.
+  const baseUrl = envUrl || "http://localhost:3001";
+  return `${baseUrl.replace(/\/$/, '')}${path}`;
 }
 
 // Obter todos os briefings da biblioteca

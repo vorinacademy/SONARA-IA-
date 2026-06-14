@@ -428,6 +428,18 @@ function App() {
     setCurrentTab('dashboard');
     setSelectedMeetingId(null);
 
+    // Validação obrigatória da URL do backend em ambiente de produção
+    if (import.meta.env.PROD && !import.meta.env.VITE_API_URL) {
+      const payloadSummary = `File: ${file.name} (${formatBytes(file.size)}), Title: "${title}", Type: "${type}"`;
+      updateJobInStateAndDB(tempJobId, {
+        status: 'failed',
+        errorStage: 'uploading',
+        error: 'Erro de Configuração do Sistema.',
+        errorDetails: `A URL do backend (VITE_API_URL) não foi configurada para o ambiente de produção.\nPor favor, defina a variável de ambiente VITE_API_URL no painel da Vercel.\nPayload: ${payloadSummary}`
+      });
+      return;
+    }
+
     // Realizar healthcheck obrigatório antes do upload
     try {
       const healthRes = await fetch(getApiUrl('/api/health'));
