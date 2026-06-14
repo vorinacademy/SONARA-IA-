@@ -1,0 +1,12 @@
+=== DOCUMENTO 1: doc1.txt ===
+Empresa: Vorin Tech.
+Segmento: Desenvolvimento de Software Corporativo e Soluções em Nuvem.
+Produtos e Serviços: Vorin Cloud ERP, Vorin Analytics, Fábrica de Software sob medida.
+Objetivos: Expandir a presença nacional para mais 5 estados da federação até dezembro de 2026 e crescer o faturamento anual em 40%.
+
+=== DOCUMENTO 2: doc2.txt ===
+Desafios da Vorin Tech: Longo ciclo de vendas corporativas (média de 6 meses), concorrência acirrada com grandes players como SAP e Totvs, e alta taxa de cancelamento (churn) no ERP de entrada.
+Canais de Vendas e Marketing: Vendas consultivas (B2B Outbound), Google Ads para captação direta de leads (Inbound), participação em feiras setoriais de tecnologia.
+Público-Alvo: Diretores de TI, CFOs e CEOs de empresas de médio porte com faturamento entre 10M e 100M anuais.
+Marca e Tom de Voz: Profissional, confiável, focado em ROI e inovação tecnológica.
+
