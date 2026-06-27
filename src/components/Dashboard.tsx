@@ -221,7 +221,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   statusText = 'Gerando resumos intermediários (Map stage)...';
                 }
               } else if (job.status === 'generating_ata') {
-                statusText = 'Consolidando Ata Executiva final (Reduce stage)...';
+                statusText = 'Consolidando Resumo Executivo final (Reduce stage)...';
               } else if (job.status === 'failed') {
                 let stageName = 'Processamento';
                 if (job.errorStage === 'decoding') stageName = 'Leitura do Áudio';
@@ -229,7 +229,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 if (job.errorStage === 'uploading') stageName = 'Upload dos Pedaços';
                 if (job.errorStage === 'transcribing') stageName = 'Transcrição de Áudio (Whisper)';
                 if (job.errorStage === 'summarizing') stageName = 'Geração de Resumos Intermediários';
-                if (job.errorStage === 'consolidating') stageName = 'Consolidação Final da Ata';
+                if (job.errorStage === 'consolidating') stageName = 'Consolidação Final do Resumo';
 
                 statusText = `Falhou na etapa [${stageName}]: ${job.error || 'Erro de API.'}`;
               }
@@ -310,7 +310,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         </button>
                       )}
 
-                      {/* Salvar sem ata em caso de falha da API */}
+                      {/* Salvar sem resumo em caso de falha da API */}
                       {job.status === 'failed' && (job.chunks || []).some(c => c.status === 'completed' && c.text) && (
                         <button
                           onClick={(e) => {
@@ -318,7 +318,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             onSaveWithoutSummary(job.id);
                           }}
                           className="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-green-500/15 hover:text-green-400 text-brand-white-muted transition-colors"
-                          title="Salvar transcrição na biblioteca sem ata executiva"
+                          title="Salvar transcrição na biblioteca sem resumo executivo"
                         >
                           <FolderPlus className="w-4 h-4" />
                         </button>

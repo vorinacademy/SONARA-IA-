@@ -24,11 +24,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setIsOpenMobile,
   brandConfig
 }) => {
+  const ENABLE_BRIEFINGS = false;
   const menuItems = [
     { id: 'dashboard', label: 'Painel Geral', icon: LayoutDashboard },
     { id: 'record', label: 'Gravar Reunião', icon: Mic },
     { id: 'upload', label: 'Subir Áudio', icon: Upload },
-    { id: 'briefings', label: 'Briefings Estratégicos', icon: FileText },
+    ...(ENABLE_BRIEFINGS ? [{ id: 'briefings', label: 'Briefings Estratégicos', icon: FileText }] : []),
     { id: 'brand', label: 'Marca do Cliente', icon: Palette },
   ];
 

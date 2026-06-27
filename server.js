@@ -7,7 +7,7 @@ import fs from 'fs';
 import { exec } from 'child_process';
 import ffmpegPath from 'ffmpeg-static';
 import { fileURLToPath } from 'url';
-import { router as briefingsRouter } from './server_briefings.js';
+// import { router as briefingsRouter } from './server_briefings.js';
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -47,7 +47,7 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json());
-app.use(briefingsRouter);
+// app.use(briefingsRouter);
 
 // Endpoint de Healthcheck
 app.get('/api/health', (req, res) => {

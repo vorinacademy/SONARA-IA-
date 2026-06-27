@@ -68,7 +68,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
           
           {/* Texto de Apoio Corporativo */}
           <p className="text-sm md:text-base text-brand-white-muted leading-relaxed font-body">
-            O <strong className="text-white font-semibold">Sonara AI</strong> transforma reuniões, gravações e conversas informais em conhecimento estruturado e acionável. A nossa plataforma corporativa gera instantaneamente transcrições de alta fidelidade, resumos executivos consolidados, atas automáticas detalhadas e briefings de negócios direcionados.
+            O <strong className="text-white font-semibold">Sonara AI</strong> transforma reuniões, gravações e conversas informais em conhecimento estruturado e acionável. A nossa plataforma corporativa gera instantaneamente transcrições de alta fidelidade, resumos executivos consolidados e relatórios detalhados.
           </p>
 
           {/* Grid de Recursos / Diferenciais */}
@@ -83,7 +83,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
               <div className="p-1.5 rounded-lg bg-brand-gold/15 border border-brand-gold-border/40 text-brand-gold-light">
                 <FileText className="w-4 h-4" />
               </div>
-              <span className="text-xs font-semibold text-white/90">Atas & Resumos</span>
+              <span className="text-xs font-semibold text-white/90">Resumos & Insights</span>
             </div>
             <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/[0.02] border border-white/5 text-left transition-colors hover:bg-white/[0.04]">
               <div className="p-1.5 rounded-lg bg-green-500/10 border border-green-500/20 text-green-400">

@@ -342,7 +342,7 @@ export const TranscriptionDetail: React.FC<TranscriptionDetailProps> = ({
         <!DOCTYPE html>
         <html>
           <head>
-            <title>Ata Executiva - ${meeting.title}</title>
+            <title>Resumo Executivo - ${meeting.title}</title>
             <style>
               body { font-family: 'Inter', -apple-system, sans-serif; padding: 40px; color: #1e293b; background-color: #ffffff; line-height: 1.6; }
               .header-banner { border-bottom: 3px solid #164e63; padding-bottom: 20px; margin-bottom: 30px; }
@@ -387,7 +387,7 @@ export const TranscriptionDetail: React.FC<TranscriptionDetailProps> = ({
           </head>
           <body>
             <div class="header-banner">
-              <div class="doc-subtitle">Ata Executiva Corporativa</div>
+              <div class="doc-subtitle">Resumo Executivo Corporativo</div>
               <h1>${meeting.title}</h1>
             </div>
             
@@ -748,7 +748,7 @@ export const TranscriptionDetail: React.FC<TranscriptionDetailProps> = ({
             </div>
           )}
 
-          {/* Aba de Resumo e Insights (Ata Executiva Corporativa) */}
+          {/* Aba de Resumo e Insights (Resumo Executivo Corporativo) */}
           {activeTab === 'summary' && (
             <div className="glass-panel rounded-3xl p-6 border border-brand-petroleo-border/60 space-y-6">
               

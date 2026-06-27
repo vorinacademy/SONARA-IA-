@@ -12,12 +12,14 @@ import type { BrandConfig, Meeting, MeetingDetail, TranscriptionJob } from './ty
 import { mockMeetings, mockMeetingDetails } from './utils/mockData';
 import { saveJob, getJob, getAllJobs, deleteJob } from './utils/indexedDB';
 import { adjustChunkTranscriptTimestamps } from './utils/audioProcessor';
-import { getApiUrl } from './utils/briefingService';
+import { getApiUrl } from './utils/apiUrl';
 
 // Chaves para LocalStorage
 const BRAND_STORAGE_KEY = 'vorin_brand_config';
 const MEETINGS_LIST_KEY = 'vorin_meetings_list';
 const MEETINGS_DETAILS_KEY = 'vorin_meetings_details';
+
+const ENABLE_BRIEFINGS = false;
 
 function App() {
   const [showLanding, setShowLanding] = useState<boolean>(true);
@@ -312,8 +314,8 @@ function App() {
         status: 'completed',
         fileSize: job.fileSize,
         audioUrl,
-        summary: 'Ata automática indisponível. A transcrição completa foi salva e está disponível abaixo.',
-        keyPoints: ['Ata executiva indisponível devido a falha na API de Inteligência Artificial.'],
+        summary: 'Resumo automático indisponível. A transcrição completa foi salva e está disponível abaixo.',
+        keyPoints: ['Resumo executivo indisponível devido a falha na API de Inteligência Artificial.'],
         actionItems: ['Revisar transcrição de áudio manualmente para identificar ações.'],
         transcript: fullTranscript
       };
@@ -695,6 +697,14 @@ function App() {
     syncJobs();
   }, []);
 
+  const renderBriefings = () => {
+    return (
+      <BriefingsModule 
+        brandConfig={brandConfig}
+      />
+    );
+  };
+
   // Renderizar a tela ativa
   const renderContent = () => {
     // Se o usuário selecionou uma reunião específica para ver os detalhes
@@ -749,10 +759,13 @@ function App() {
           />
         );
       case 'briefings':
+        if (ENABLE_BRIEFINGS) {
+          return renderBriefings();
+        }
         return (
-          <BriefingsModule 
-            brandConfig={brandConfig}
-          />
+          <div className="py-8 text-center text-brand-white-muted font-body">
+            Tela não encontrada.
+          </div>
         );
       default:
         return (
