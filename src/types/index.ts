@@ -20,6 +20,8 @@ export interface Meeting {
   status: 'processing' | 'completed';
   audioUrl?: string;
   fileSize?: string;
+  favorite?: boolean;
+  tags?: string[];
 }
 
 export interface MeetingDetail extends Meeting {
@@ -36,6 +38,8 @@ export interface MeetingDetail extends Meeting {
   prazos?: string[];
   riscos?: string[];
   conclusao?: string;
+  favorite?: boolean;
+  tags?: string[];
 }
 
 export interface JobChunk {

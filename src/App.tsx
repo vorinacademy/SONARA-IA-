@@ -6,13 +6,15 @@ import { AudioRecorder } from './components/AudioRecorder';
 import { AudioUploader } from './components/AudioUploader';
 import { TranscriptionDetail } from './components/TranscriptionDetail';
 import { BrandCustomizer } from './components/BrandCustomizer';
-import { BriefingsModule } from './components/BriefingsModule';
+// import { BriefingsModule } from './components/BriefingsModule';
 import { LandingPage } from './components/LandingPage';
 import type { BrandConfig, Meeting, MeetingDetail, TranscriptionJob } from './types';
 import { mockMeetings, mockMeetingDetails } from './utils/mockData';
 import { saveJob, getJob, getAllJobs, deleteJob } from './utils/indexedDB';
 import { adjustChunkTranscriptTimestamps } from './utils/audioProcessor';
 import { getApiUrl } from './utils/apiUrl';
+import { Loader2 } from 'lucide-react';
+import * as transcriptionApi from './utils/transcriptionApi';
 
 // Chaves para LocalStorage
 const BRAND_STORAGE_KEY = 'vorin_brand_config';
@@ -59,57 +61,97 @@ function App() {
   });
 
   // 2. Estado da Lista de Reuniões
-  const [meetings, setMeetings] = useState<Meeting[]>(() => {
-    const cached = localStorage.getItem(MEETINGS_LIST_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        // Remove quaisquer dados demo antigos remanescentes no cache do navegador
-        return parsed.filter((m: Meeting) => !m.id.startsWith('meet-'));
-      } catch (e) {
-        console.error('Erro ao ler reuniões do cache:', e);
-      }
-    }
-    return mockMeetings;
-  });
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
 
   // 3. Estado do Dicionário de Detalhes de Reuniões
-  const [meetingDetails, setMeetingDetails] = useState<Record<string, MeetingDetail>>(() => {
-    const cached = localStorage.getItem(MEETINGS_DETAILS_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        const cleaned: Record<string, MeetingDetail> = {};
-        Object.keys(parsed).forEach(key => {
-          if (!key.startsWith('meet-')) {
-            cleaned[key] = parsed[key];
-          }
-        });
-        return cleaned;
-      } catch (e) {
-        console.error('Erro ao ler detalhes do cache:', e);
-      }
-    }
-    return mockMeetingDetails;
-  });
+  const [meetingDetails, setMeetingDetails] = useState<Record<string, MeetingDetail>>({});
 
   // Salvar marca no LocalStorage
   useEffect(() => {
     localStorage.setItem(BRAND_STORAGE_KEY, JSON.stringify(brandConfig));
   }, [brandConfig]);
 
-  // Salvar reuniões no LocalStorage
-  useEffect(() => {
-    localStorage.setItem(MEETINGS_LIST_KEY, JSON.stringify(meetings));
-  }, [meetings]);
+  const [isLoadingLibrary, setIsLoadingLibrary] = useState(true);
 
-  // Salvar detalhes das reuniões no LocalStorage
   useEffect(() => {
-    localStorage.setItem(MEETINGS_DETAILS_KEY, JSON.stringify(meetingDetails));
-  }, [meetingDetails]);
+    const initLibrary = async () => {
+      try {
+        setIsLoadingLibrary(true);
+        
+        // 1. Verificar se há dados para migrar no LocalStorage
+        const localListStr = localStorage.getItem(MEETINGS_LIST_KEY);
+        const localDetailsStr = localStorage.getItem(MEETINGS_DETAILS_KEY);
+        
+        if (localListStr && localDetailsStr) {
+          try {
+            const localList = JSON.parse(localListStr) as Meeting[];
+            const localDetails = JSON.parse(localDetailsStr) as Record<string, MeetingDetail>;
+            
+            const itemsToMigrate = localList.map(m => localDetails[m.id]).filter(Boolean);
+            
+            if (itemsToMigrate.length > 0) {
+              console.log(`[Migration] Iniciando migração de ${itemsToMigrate.length} itens do localStorage...`);
+              for (const detail of itemsToMigrate) {
+                try {
+                  const itemToSave = {
+                    ...detail,
+                    audioName: detail.title,
+                    transcription: detail.transcript ? detail.transcript.map(t => t.text).join(' ') : '',
+                    favorite: detail.favorite || false,
+                    tags: detail.tags || [],
+                    metadata: {}
+                  };
+                  await transcriptionApi.saveLibrary(itemToSave as any);
+                } catch (migrateErr) {
+                  console.warn(`[Migration] Erro ao migrar item ${detail.id}:`, migrateErr);
+                }
+              }
+              console.log('[Migration] Migração finalizada com sucesso!');
+            }
+          } catch (e) {
+            console.error('[Migration] Falha ao processar migração de dados:', e);
+          } finally {
+            localStorage.removeItem(MEETINGS_LIST_KEY);
+            localStorage.removeItem(MEETINGS_DETAILS_KEY);
+            localStorage.removeItem('transcriptions');
+            localStorage.removeItem('history');
+          }
+        }
+        
+        // 2. Carregar biblioteca do backend
+        const data = await transcriptionApi.loadLibrary();
+        
+        setMeetings(data.map(item => ({
+          id: item.id,
+          title: item.title,
+          date: item.date,
+          duration: item.duration,
+          type: item.type,
+          status: item.status,
+          fileSize: item.fileSize,
+          audioUrl: item.audioUrl
+        })));
+        
+        const detailsMap: Record<string, MeetingDetail> = {};
+        data.forEach(item => {
+          detailsMap[item.id] = item;
+        });
+        setMeetingDetails(detailsMap);
+      } catch (err) {
+        console.error('Erro ao carregar biblioteca do backend, iniciando em modo offline:', err);
+        // Fallback offline: carregar mocks para não crashar
+        setMeetings(mockMeetings);
+        setMeetingDetails(mockMeetingDetails);
+      } finally {
+        setIsLoadingLibrary(false);
+      }
+    };
+    
+    initLibrary();
+  }, []);
 
   // Adicionar uma nova reunião (chamado após gravar ou subir áudio)
-  const handleAddNewMeeting = (newDetail: MeetingDetail, shouldRedirect = true) => {
+  const handleAddNewMeeting = async (newDetail: MeetingDetail, shouldRedirect = true) => {
     // 1. Criar o cabeçalho resumido da reunião
     const newSummary: Meeting = {
       id: newDetail.id,
@@ -134,14 +176,29 @@ function App() {
       };
     });
 
-    // 3. Redirecionar para visualizar a nova reunião se solicitado (mas apenas se não estiver gravando áudio)
+    // 3. Persistir no backend
+    try {
+      const itemToSave = {
+        ...newDetail,
+        audioName: newDetail.title,
+        transcription: newDetail.transcript ? newDetail.transcript.map(t => t.text).join(' ') : '',
+        favorite: newDetail.favorite || false,
+        tags: newDetail.tags || [],
+        metadata: {}
+      };
+      await transcriptionApi.saveLibrary(itemToSave as any);
+    } catch (err) {
+      console.warn('[Storage Warning] Falha ao salvar no backend:', err);
+    }
+
+    // 4. Redirecionar para visualizar a nova reunião se solicitado (mas apenas se não estiver gravando áudio)
     if (shouldRedirect && !isRecordingAudio) {
       setSelectedMeetingId(newDetail.id);
     }
   };
 
-  // Renomear uma reunião e sincronizar no cache LocalStorage
-  const handleRenameMeeting = (id: string, newTitle: string) => {
+  // Renomear uma reunião e sincronizar no backend
+  const handleRenameMeeting = async (id: string, newTitle: string) => {
     setMeetings(prev => prev.map(m => m.id === id ? { ...m, title: newTitle } : m));
     setMeetingDetails(prev => {
       if (prev[id]) {
@@ -152,6 +209,54 @@ function App() {
       }
       return prev;
     });
+
+    try {
+      await transcriptionApi.updateItem(id, { title: newTitle });
+    } catch (err) {
+      console.error('Erro ao renomear reunião no backend:', err);
+    }
+  };
+
+  // Excluir reunião
+  const handleDeleteMeeting = async (id: string) => {
+    const confirmDelete = window.confirm("Deseja realmente excluir esta transcrição?");
+    if (!confirmDelete) return;
+
+    setMeetings(prev => prev.filter(m => m.id !== id));
+    setMeetingDetails(prev => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+    if (selectedMeetingId === id) {
+      setSelectedMeetingId(null);
+    }
+
+    try {
+      await transcriptionApi.deleteItem(id);
+    } catch (err) {
+      console.error('Erro ao excluir transcrição no backend:', err);
+    }
+  };
+
+  // Favoritar / Desfavoritar
+  const handleToggleFavorite = async (id: string) => {
+    try {
+      const isFavorite = !meetingDetails[id]?.favorite;
+      setMeetingDetails(prev => {
+        if (prev[id]) {
+          return {
+            ...prev,
+            [id]: { ...prev[id], favorite: isFavorite }
+          };
+        }
+        return prev;
+      });
+
+      await transcriptionApi.favoriteItem(id, isFavorite);
+    } catch (err) {
+      console.error('Erro ao favoritar no backend:', err);
+    }
   };
 
   // ── SISTEMA DE PROCESSAMENTO DE ÁUDIO EM SEGUNDO PLANO ──
@@ -699,9 +804,9 @@ function App() {
 
   const renderBriefings = () => {
     return (
-      <BriefingsModule 
-        brandConfig={brandConfig}
-      />
+      <div className="py-8 text-center text-brand-white-muted font-body">
+        Módulo de Briefings desabilitado.
+      </div>
     );
   };
 
@@ -717,6 +822,8 @@ function App() {
             onBack={() => setSelectedMeetingId(null)}
             brandConfig={brandConfig}
             onRenameMeeting={handleRenameMeeting}
+            onDeleteMeeting={handleDeleteMeeting}
+            onToggleFavorite={handleToggleFavorite}
           />
         );
       }
@@ -734,6 +841,8 @@ function App() {
             onRetryJob={handleRetryJob}
             onCancelJob={handleCancelJob}
             onSaveWithoutSummary={handleSaveWithoutSummary}
+            onDeleteMeeting={handleDeleteMeeting}
+            onToggleFavorite={handleToggleFavorite}
           />
         );
       case 'record':
@@ -778,6 +887,15 @@ function App() {
 
   if (showLanding) {
     return <LandingPage onEnter={() => setShowLanding(false)} />;
+  }
+
+  if (isLoadingLibrary) {
+    return (
+      <div className="min-h-screen bg-brand-black-pure text-white flex flex-col items-center justify-center font-body gap-4">
+        <Loader2 className="w-10 h-10 text-brand-petroleo-light animate-spin" />
+        <p className="text-sm font-semibold tracking-wide text-brand-white-muted uppercase">Carregando biblioteca...</p>
+      </div>
+    );
   }
 
   return (

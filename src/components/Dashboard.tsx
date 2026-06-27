@@ -12,13 +12,14 @@ import {
   Sparkles,
   Download,
   FolderPlus,
-  Clock
+  Clock,
+  Star
 } from 'lucide-react';
-import type { Meeting, BrandConfig, TranscriptionJob } from '../types';
+import type { BrandConfig, TranscriptionJob } from '../types';
 import { formatTimestamp } from '../utils/audioProcessor';
 
 interface DashboardProps {
-  meetings: Meeting[];
+  meetings: any[];
   setCurrentTab: (tab: string) => void;
   onSelectMeeting: (meetingId: string) => void;
   brandConfig: BrandConfig;
@@ -26,6 +27,8 @@ interface DashboardProps {
   onRetryJob: (jobId: string) => void;
   onCancelJob: (jobId: string) => void;
   onSaveWithoutSummary: (jobId: string) => void;
+  onDeleteMeeting: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -36,10 +39,89 @@ export const Dashboard: React.FC<DashboardProps> = ({
   activeJobs,
   onRetryJob,
   onCancelJob,
-  onSaveWithoutSummary
+  onSaveWithoutSummary,
+  onDeleteMeeting,
+  onToggleFavorite
 }) => {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'recording' | 'upload'>('all');
+  const [filterFavorite, setFilterFavorite] = useState<'all' | 'favorites'>('all');
+  const [filterSummary, setFilterSummary] = useState<'all' | 'with' | 'without'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
+
+  const parsePtDate = (dateStr: string) => {
+    try {
+      if (!dateStr) return new Date();
+      const months: Record<string, number> = {
+        'janeiro': 0, 'fevereiro': 1, 'março': 2, 'abril': 3, 'maio': 4, 'junho': 5,
+        'julho': 6, 'agosto': 7, 'setembro': 8, 'outubro': 9, 'novembro': 10, 'dezembro': 11
+      };
+      const parts = dateStr.toLowerCase().split(' de ');
+      if (parts.length === 3) {
+        const day = parseInt(parts[0], 10);
+        const month = months[parts[1]];
+        const year = parseInt(parts[2], 10);
+        if (!isNaN(day) && month !== undefined && !isNaN(year)) {
+          return new Date(year, month, day);
+        }
+      }
+    } catch (e) {}
+    return new Date();
+  };
+
+  const getGroup = (createdAtStr?: string, dateStr?: string) => {
+    const date = createdAtStr ? new Date(createdAtStr) : parsePtDate(dateStr || '');
+    const now = new Date();
+    
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const itemDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    
+    const diffTime = today.getTime() - itemDate.getTime();
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays <= 0) return 'Hoje';
+    if (diffDays === 1) return 'Ontem';
+    if (diffDays <= 7) return 'Últimos 7 dias';
+    if (diffDays <= 30) return 'Últimos 30 dias';
+    return 'Mais antigos';
+  };
+
+  // 1. Filtrar e Buscar
+  const searchedMeetings = meetings.filter((meet) => {
+    const titleMatch = meet.title?.toLowerCase().includes(search.toLowerCase());
+    const transcriptionMatch = (meet.transcription || meet.transcript?.map((t: any) => t.text).join(' '))?.toLowerCase().includes(search.toLowerCase());
+    const summaryMatch = meet.summary?.toLowerCase().includes(search.toLowerCase());
+    const audioNameMatch = meet.audioName?.toLowerCase().includes(search.toLowerCase()) || meet.title?.toLowerCase().includes(search.toLowerCase());
+    const dateMatch = meet.date?.toLowerCase().includes(search.toLowerCase());
+    
+    const matchesSearch = titleMatch || transcriptionMatch || summaryMatch || audioNameMatch || dateMatch;
+    const matchesType = filterType === 'all' || meet.type === filterType;
+    const matchesFavorite = filterFavorite === 'all' || (filterFavorite === 'favorites' && meet.favorite);
+    const matchesSummary = filterSummary === 'all' || 
+      (filterSummary === 'with' && meet.summary && !meet.summary.includes('indisponível')) ||
+      (filterSummary === 'without' && (!meet.summary || meet.summary.includes('indisponível')));
+      
+    return matchesSearch && matchesType && matchesFavorite && matchesSummary;
+  });
+
+  // 2. Ordenar
+  const sortedMeetings = [...searchedMeetings].sort((a, b) => {
+    const dateA = a.createdAt ? new Date(a.createdAt).getTime() : parsePtDate(a.date).getTime();
+    const dateB = b.createdAt ? new Date(b.createdAt).getTime() : parsePtDate(b.date).getTime();
+    
+    return sortBy === 'newest' ? dateB - dateA : dateA - dateB;
+  });
+
+  // 3. Agrupar
+  const groupsOrder = ['Hoje', 'Ontem', 'Últimos 7 dias', 'Últimos 30 dias', 'Mais antigos'];
+  const groupedMeetings: Record<string, any[]> = {};
+  sortedMeetings.forEach(meet => {
+    const grp = getGroup(meet.createdAt, meet.date);
+    if (!groupedMeetings[grp]) {
+      groupedMeetings[grp] = [];
+    }
+    groupedMeetings[grp].push(meet);
+  });
 
   const [, setTick] = useState(0);
   React.useEffect(() => {
@@ -74,12 +156,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  // Filtrar e buscar reuniões
-  const filteredMeetings = meetings.filter((meet) => {
-    const matchesSearch = meet.title.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = filterType === 'all' || meet.type === filterType;
-    return matchesSearch && matchesFilter;
-  });
+  // filteredMeetings removido
 
   // Calcular estatísticas
   const totalDuration = meetings.reduce((acc, curr) => {
@@ -482,38 +559,84 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div className="glass-panel rounded-3xl p-6 border border-brand-petroleo-border/60 space-y-6">
         
         {/* Barra de Filtros / Busca */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-brand-white-muted absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Pesquisar por título de reunião..."
+              placeholder="Pesquisar por título, texto, resumo ou data..."
               className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 pr-4 py-3 text-white placeholder-brand-white-muted/60 focus:outline-none focus:border-brand-petroleo-light focus:ring-1 focus:ring-brand-petroleo/20 transition-all font-body text-sm"
             />
           </div>
 
-          {/* Filtros */}
-          <div className="flex items-center gap-2 bg-white/5 border border-white/10 p-1.5 rounded-2xl w-fit">
-            <button
-              onClick={() => setFilterType('all')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold font-body transition-all ${filterType === 'all' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
-            >
-              Todos
-            </button>
-            <button
-              onClick={() => setFilterType('recording')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold font-body transition-all ${filterType === 'recording' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
-            >
-              Gravações
-            </button>
-            <button
-              onClick={() => setFilterType('upload')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold font-body transition-all ${filterType === 'upload' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
-            >
-              Uploads
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Tipo */}
+            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 p-1.5 rounded-2xl">
+              <button
+                onClick={() => setFilterType('all')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterType === 'all' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Todos
+              </button>
+              <button
+                onClick={() => setFilterType('recording')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterType === 'recording' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Gravações
+              </button>
+              <button
+                onClick={() => setFilterType('upload')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterType === 'upload' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Uploads
+              </button>
+            </div>
+
+            {/* Favoritos / Resumos */}
+            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 p-1.5 rounded-2xl">
+              <button
+                onClick={() => { setFilterFavorite('all'); setFilterSummary('all'); }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterFavorite === 'all' && filterSummary === 'all' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Geral
+              </button>
+              <button
+                onClick={() => { setFilterFavorite('favorites'); setFilterSummary('all'); }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterFavorite === 'favorites' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Favoritos
+              </button>
+              <button
+                onClick={() => { setFilterFavorite('all'); setFilterSummary('with'); }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterSummary === 'with' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Com Resumo
+              </button>
+              <button
+                onClick={() => { setFilterFavorite('all'); setFilterSummary('without'); }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${filterSummary === 'without' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Sem Resumo
+              </button>
+            </div>
+
+            {/* Ordenação */}
+            <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 p-1.5 rounded-2xl">
+              <button
+                onClick={() => setSortBy('newest')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${sortBy === 'newest' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Mais Recentes
+              </button>
+              <button
+                onClick={() => setSortBy('oldest')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-body transition-all ${sortBy === 'oldest' ? 'bg-brand-petroleo text-white' : 'text-brand-white-muted hover:text-white'}`}
+              >
+                Mais Antigos
+              </button>
+            </div>
           </div>
         </div>
 
@@ -531,68 +654,104 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-brand-petroleo-border/30">
-              {filteredMeetings.length > 0 ? (
-                filteredMeetings.map((meet) => (
-                  <tr 
-                    key={meet.id} 
-                    className="group hover:bg-white/[0.02] transition-all cursor-pointer"
-                    onClick={() => onSelectMeeting(meet.id)}
-                  >
-                    {/* Nome Reunião */}
-                    <td className="py-4 pr-4">
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2.5 rounded-xl border ${getAccentBg()} ${getAccentText()}`}>
-                          {meet.type === 'recording' ? <Mic className="w-4 h-4" /> : <FileAudio className="w-4 h-4" />}
-                        </div>
-                        <div>
-                          <span className="text-sm font-semibold text-white group-hover:text-brand-petroleo-light transition-colors block">
-                            {meet.title}
-                          </span>
-                          <span className="text-[10px] text-brand-white-muted font-mono block mt-0.5">ID: {meet.id}</span>
-                        </div>
-                      </div>
-                    </td>
-                    
-                    {/* Data */}
-                    <td className="py-4 text-xs font-body text-brand-white-muted">{meet.date}</td>
-                    
-                    {/* Duração */}
-                    <td className="py-4 text-xs font-mono text-brand-white-muted">{meet.duration} min</td>
-                    
-                    {/* Origem */}
-                    <td className="py-4">
-                      <span className={`text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded ${meet.type === 'recording' ? 'bg-blue-500/10 border border-blue-500/20 text-blue-400' : 'bg-orange-500/10 border border-orange-500/20 text-orange-400'}`}>
-                        {meet.type === 'recording' ? 'Microfone' : 'Arquivo'}
-                      </span>
-                    </td>
+              {sortedMeetings.length > 0 ? (
+                groupsOrder.map(groupName => {
+                  const list = groupedMeetings[groupName] || [];
+                  if (list.length === 0) return null;
+                  return (
+                    <React.Fragment key={groupName}>
+                      {/* Header do Grupo */}
+                      <tr className="bg-white/[0.01]">
+                        <td colSpan={6} className="py-2.5 px-4 text-[10px] font-mono font-bold text-brand-petroleo-light uppercase tracking-widest border-b border-brand-petroleo-border/20 select-none">
+                          {groupName} ({list.length})
+                        </td>
+                      </tr>
+                      {list.map((meet) => (
+                        <tr 
+                          key={meet.id} 
+                          className="group hover:bg-white/[0.02] transition-all cursor-pointer"
+                          onClick={() => onSelectMeeting(meet.id)}
+                        >
+                          {/* Nome Reunião */}
+                          <td className="py-4 pr-4">
+                            <div className="flex items-center gap-3">
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleFavorite(meet.id);
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-white/10 text-white/20 hover:text-yellow-400 transition-all active:scale-90"
+                                title={meet.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                              >
+                                <Star className={`w-4 h-4 ${meet.favorite ? 'fill-yellow-400 text-yellow-400' : 'text-white/20'}`} />
+                              </button>
+                              <div className={`p-2.5 rounded-xl border ${getAccentBg()} ${getAccentText()}`}>
+                                {meet.type === 'recording' ? <Mic className="w-4 h-4" /> : <FileAudio className="w-4 h-4" />}
+                              </div>
+                              <div>
+                                <span className="text-sm font-semibold text-white group-hover:text-brand-petroleo-light transition-colors block">
+                                  {meet.title}
+                                </span>
+                                <span className="text-[10px] text-brand-white-muted font-mono block mt-0.5">ID: {meet.id}</span>
+                              </div>
+                            </div>
+                          </td>
+                          
+                          {/* Data */}
+                          <td className="py-4 text-xs font-body text-brand-white-muted">{meet.date}</td>
+                          
+                          {/* Duração */}
+                          <td className="py-4 text-xs font-mono text-brand-white-muted">{meet.duration} min</td>
+                          
+                          {/* Origem */}
+                          <td className="py-4">
+                            <span className={`text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded ${meet.type === 'recording' ? 'bg-blue-500/10 border border-blue-500/20 text-blue-400' : 'bg-orange-500/10 border border-orange-500/20 text-orange-400'}`}>
+                              {meet.type === 'recording' ? 'Microfone' : 'Arquivo'}
+                            </span>
+                          </td>
 
-                    {/* Status IA */}
-                    <td className="py-4">
-                      <span className="flex items-center gap-1.5 text-xs text-green-400 font-semibold font-body">
-                        <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse-live" />
-                        Pronto
-                      </span>
-                    </td>
+                          {/* Status IA */}
+                          <td className="py-4">
+                            <span className="flex items-center gap-1.5 text-xs text-green-400 font-semibold font-body">
+                              <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse-live" />
+                              Pronto
+                            </span>
+                          </td>
 
-                    {/* Ação */}
-                    <td className="py-4 text-right">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectMeeting(meet.id);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-petroleo-light group-hover:text-white border border-transparent group-hover:border-brand-petroleo-border/50 group-hover:bg-brand-petroleo/10 px-3.5 py-1.5 rounded-xl transition-all"
-                      >
-                        <span>Ver Transcrição</span>
-                        <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                          {/* Ação */}
+                          <td className="py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteMeeting(meet.id);
+                                }}
+                                className="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/10 text-brand-white-muted hover:text-red-400 transition-colors"
+                                title="Excluir transcrição permanentemente"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectMeeting(meet.id);
+                                }}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-petroleo-light group-hover:text-white border border-transparent group-hover:border-brand-petroleo-border/50 group-hover:bg-brand-petroleo/10 px-3.5 py-1.5 rounded-xl transition-all"
+                              >
+                                <span>Ver Transcrição</span>
+                                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-brand-white-muted font-body italic text-sm">
-                    Nenhuma reunião encontrada com os critérios fornecidos.
+                    Nenhuma transcrição encontrada com os critérios fornecidos.
                   </td>
                 </tr>
               )}

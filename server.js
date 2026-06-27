@@ -8,6 +8,7 @@ import { exec } from 'child_process';
 import ffmpegPath from 'ffmpeg-static';
 import { fileURLToPath } from 'url';
 // import { router as briefingsRouter } from './server_briefings.js';
+import * as transcriptionStorage from './utils/transcriptionStorage.js';
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -52,6 +53,86 @@ app.use(express.json());
 // Endpoint de Healthcheck
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', transcription: true });
+});
+
+// Endpoints da Camada de Persistência Permanente de Transcrições
+app.get('/api/transcriptions', (req, res) => {
+  try {
+    const list = transcriptionStorage.listarTranscriptions();
+    res.json(list);
+  } catch (err) {
+    console.error('Erro ao listar transcrições:', err);
+    res.status(500).json({ error: 'Erro interno ao listar transcrições.' });
+  }
+});
+
+app.get('/api/transcriptions/:id', (req, res) => {
+  try {
+    const item = transcriptionStorage.getTranscription(req.params.id);
+    if (!item) {
+      return res.status(404).json({ error: 'Transcrição não encontrada.' });
+    }
+    res.json(item);
+  } catch (err) {
+    console.error('Erro ao obter transcrição:', err);
+    res.status(500).json({ error: 'Erro interno ao obter transcrição.' });
+  }
+});
+
+app.post('/api/transcriptions', (req, res) => {
+  try {
+    const item = req.body;
+    if (!item || !item.id) {
+      return res.status(400).json({ error: 'Payload de transcrição inválido.' });
+    }
+    transcriptionStorage.saveTranscription(item);
+    res.json({ success: true, item });
+  } catch (err) {
+    console.error('Erro ao salvar transcrição:', err);
+    res.status(500).json({ error: 'Erro interno ao salvar transcrição.' });
+  }
+});
+
+app.put('/api/transcriptions/:id', (req, res) => {
+  try {
+    const success = transcriptionStorage.updateTranscription(req.params.id, req.body);
+    if (!success) {
+      return res.status(404).json({ error: 'Transcrição não encontrada para atualização.' });
+    }
+    const item = transcriptionStorage.getTranscription(req.params.id);
+    res.json({ success: true, item });
+  } catch (err) {
+    console.error('Erro ao atualizar transcrição:', err);
+    res.status(500).json({ error: 'Erro interno ao atualizar transcrição.' });
+  }
+});
+
+app.delete('/api/transcriptions/:id', (req, res) => {
+  try {
+    const success = transcriptionStorage.deleteTranscription(req.params.id);
+    if (!success) {
+      return res.status(404).json({ error: 'Transcrição não encontrada para exclusão.' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Erro ao excluir transcrição:', err);
+    res.status(500).json({ error: 'Erro interno ao excluir transcrição.' });
+  }
+});
+
+app.post('/api/transcriptions/:id/favorite', (req, res) => {
+  try {
+    const item = transcriptionStorage.getTranscription(req.params.id);
+    if (!item) {
+      return res.status(404).json({ error: 'Transcrição não encontrada.' });
+    }
+    const favorite = req.body.favorite !== undefined ? req.body.favorite : !item.favorite;
+    transcriptionStorage.updateTranscription(req.params.id, { favorite });
+    res.json({ success: true, favorite });
+  } catch (err) {
+    console.error('Erro ao favoritar transcrição:', err);
+    res.status(500).json({ error: 'Erro interno ao favoritar transcrição.' });
+  }
 });
 
 // Garantir que as pastas locais existem
@@ -1442,6 +1523,38 @@ async function runJob(jobId) {
       conclusao: summaryResult.conclusao,
       transcript: fullTranscript
     };
+
+    // Persistência definitiva da transcrição concluída no backend
+    transcriptionStorage.saveTranscription({
+      id: finalMeeting.id,
+      title: finalMeeting.title,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      audioName: job.title,
+      duration: finalMeeting.duration,
+      transcription: job.chunks ? job.chunks.map(c => c.text || '').join(' ') : '',
+      summary: finalMeeting.summary,
+      status: 'completed',
+      tags: [],
+      favorite: false,
+      metadata: {},
+      // Manter também as outras propriedades do MeetingDetail para compatibilidade com o frontend
+      transcript: finalMeeting.transcript,
+      keyPoints: finalMeeting.keyPoints,
+      actionItems: finalMeeting.actionItems,
+      cliente: finalMeeting.cliente,
+      participantes: finalMeeting.participantes,
+      objetivo: finalMeeting.objetivo,
+      decisoes: finalMeeting.decisoes,
+      pendencias: finalMeeting.pendencias,
+      responsaveis: finalMeeting.responsaveis,
+      prazos: finalMeeting.prazos,
+      riscos: finalMeeting.riscos,
+      conclusao: finalMeeting.conclusao,
+      audioUrl: finalMeeting.audioUrl,
+      fileSize: finalMeeting.fileSize,
+      type: finalMeeting.type
+    });
 
     updateJob(jobId, {
       status: 'completed',

@@ -21,7 +21,9 @@ import {
   Briefcase,
   AlertTriangle,
   BookOpen,
-  Info
+  Info,
+  Star,
+  Trash2
 } from 'lucide-react';
 import type { MeetingDetail, BrandConfig } from '../types';
 
@@ -30,13 +32,17 @@ interface TranscriptionDetailProps {
   onBack: () => void;
   brandConfig: BrandConfig;
   onRenameMeeting?: (id: string, newTitle: string) => void;
+  onDeleteMeeting: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
 }
 
 export const TranscriptionDetail: React.FC<TranscriptionDetailProps> = ({
   meeting,
   onBack,
   brandConfig,
-  onRenameMeeting
+  onRenameMeeting,
+  onDeleteMeeting,
+  onToggleFavorite
 }) => {
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<'transcript' | 'summary'>('transcript');
@@ -495,6 +501,20 @@ export const TranscriptionDetail: React.FC<TranscriptionDetailProps> = ({
 
         {/* Exportadores */}
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => onToggleFavorite(meeting.id)}
+            className={`p-2.5 rounded-2xl border ${getAccentBorderClass()} hover:bg-white/15 transition-all text-brand-white-muted hover:text-yellow-400`}
+            title={meeting.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+          >
+            <Star className={`w-4 h-4 ${meeting.favorite ? 'fill-yellow-400 text-yellow-400' : ''}`} />
+          </button>
+          <button
+            onClick={() => onDeleteMeeting(meeting.id)}
+            className="p-2.5 rounded-2xl border border-red-500/20 bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all"
+            title="Excluir transcrição permanentemente"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
           <button
             onClick={handleCopy}
             className={`flex items-center gap-2 text-xs font-semibold font-body border ${getAccentBorderClass()} ${getAccentBgClass()} ${getAccentTextClass()} px-4 py-2.5 rounded-2xl transition-all`}
